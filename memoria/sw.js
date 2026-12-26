@@ -1,7 +1,7 @@
 // Guarda el juego completo en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo del juego hay que subir VERSION;
 // si no, los teléfonos que ya lo tienen instalado no reciben el cambio.
-const VERSION = 2;
+const VERSION = 3;
 const CACHE = 'memoria-v' + VERSION;
 
 const ANIMALES = ['perro', 'gato', 'vaca', 'cerdo', 'oveja', 'gallo', 'rana', 'pajaro'];

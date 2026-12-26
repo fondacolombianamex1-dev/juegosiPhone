@@ -11,7 +11,7 @@ const leer = k => { try { return localStorage.getItem(k); } catch { return null;
 
 let ctx = null, salida = null, ruido = null, revisar = false, probando = 0, fallidos = 0;
 let encendido = leer('sonido') !== 'no';
-const listos = new Map(), pedidos = new Map(), canales = {};
+const listos = new Map(), pedidos = new Map(), canales = {}, ultimo = {};
 
 // Decodifica sin esperar al primer toque, para que el primer sonido ya esté listo
 const decodificador = (() => {
@@ -89,13 +89,18 @@ function cortar(canal) {
     a.fuente.stop(t + .05);
   } catch {}
 }
-export const callar = () => { for (const c of Object.keys(canales)) cortar(c); };
+export const callar = () => { for (const c in ultimo) delete ultimo[c]; for (const c of Object.keys(canales)) cortar(c); };
 
 // Reproduce un archivo y devuelve cuánto dura, en segundos. Cada canal suena de
 // uno en uno, así los toques seguidos no se convierten en ruido.
-export function sonar(nombre, { canal = 'animal', volumen = 1, velocidad = 1 } = {}) {
-  const b = listos.get(nombre);
-  if (!b) { pedir(nombre); return .8; }
+export function sonar(nombre, opciones = {}) {
+  const { canal = 'animal', volumen = 1, velocidad = 1 } = opciones;
+  const b = listos.get(nombre), pedido = ultimo[canal] = {};
+  if (!b) { // todavía está bajando: suena al llegar, si no pasó ya el momento
+    const limite = performance.now() + 2500;
+    pedir(nombre)?.then(() => { if (ultimo[canal] === pedido && listos.has(nombre) && performance.now() < limite) sonar(nombre, opciones); });
+    return .8;
+  }
   const dura = b.duration / velocidad;
   if (!ctx || !encendido) return dura;
   cortar(canal);
