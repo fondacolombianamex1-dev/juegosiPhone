@@ -2,195 +2,28 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Memoria">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mis animalitos</title>
+<meta name="description" content="Juegos de animales para niños de 2 y 3 años">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#bfe8d4">
-<title>Memoria de animales</title>
-<style>
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:#bfe8d4;color:#17473a;font-family:ui-rounded,system-ui,sans-serif;font-weight:700;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.pantalla{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px)}
-.pantalla[hidden]{display:none}
-#inicio,#final{justify-content:center;gap:14px;text-align:center}
-#final{background:#bfe8d4f2}
-h1{font-size:clamp(28px,9vmin,52px);line-height:1.1}
-.grande{font-size:clamp(48px,18vmin,110px);line-height:1.2}
-button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
-.boton{width:min(300px,80vw);min-height:60px;border-radius:20px;background:#fff;font-size:22px;box-shadow:0 5px 0 #7dbfa3}
-.boton:active{transform:translateY(4px);box-shadow:0 1px 0 #7dbfa3}
-.barra{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:22px;padding-bottom:10px}
-.barra button{width:52px;height:52px;border-radius:16px;background:#fff;font-size:26px}
-#tablero{flex:1;width:100%;min-height:0;display:grid;gap:10px;place-content:center}
-.carta{position:relative;padding:0;background:none;perspective:600px}
-.carta span{position:absolute;inset:0;display:grid;place-items:center;border-radius:18%;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .35s}
-.dorso{background:#ff9f45;border:4px solid #fff}
-.cara{background:#fff;transform:rotateY(180deg)}
-.abierta .dorso{transform:rotateY(180deg)}
-.abierta .cara{transform:rotateY(360deg)}
-.lista .cara{background:#ffe680}
-@media (max-height:420px){.grande{display:none}}
-@media (prefers-reduced-motion:reduce){.carta span{transition:none}}
-</style>
+<meta name="theme-color" content="#7fd0f0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Animalitos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="preload" href="fuente.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<main id="inicio" class="pantalla">
-  <div class="grande">🦁🐸🐼</div>
-  <h1>Memoria de animales</h1>
-  <button class="boton" data-pares="3">⭐ Fácil</button>
-  <button class="boton" data-pares="6">⭐⭐ Medio</button>
-  <button class="boton" data-pares="10">⭐⭐⭐ Difícil</button>
-</main>
-<section id="juego" class="pantalla" hidden>
-  <div class="barra">
-    <button id="casa" aria-label="Volver al inicio">🏠</button>
-    <div id="marcador"></div>
-    <button id="sonido"></button>
-  </div>
-  <div id="tablero"></div>
-</section>
-<section id="final" class="pantalla" hidden>
-  <div class="grande">🎉</div>
-  <h1>¡Muy bien!</h1>
-  <p id="resultado"></p>
-  <button class="boton" id="otra">🔄 Otra vez</button>
-  <button class="boton" id="salir">🏠 Inicio</button>
-</section>
-<script>
-const ANIMALES = [
-  ['🐶','el perro'],['🐱','el gato'],['🐮','la vaca'],['🐷','el cerdo'],
-  ['🦁','el león'],['🐸','la rana'],['🐼','el panda'],['🐵','el mono'],
-  ['🐔','la gallina'],['🐘','el elefante'],['🐰','el conejo'],['🐻','el oso'],
-  ['🦊','el zorro'],['🐢','la tortuga'],['🐧','el pingüino'],['🦋','la mariposa']
-];
-const $ = id => document.getElementById(id);
-const guardar = (k,v) => { try { localStorage.setItem(k,v) } catch {} };
-const leer = k => { try { return localStorage.getItem(k) } catch { return null } };
-let pares, hechos, intentos, primera, bloqueado, partida = 0, audio;
-let conSonido = leer('sonido') !== 'no';
-
-function mezclar(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-function notas(lista) {
-  if (!conSonido) return;
-  try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
-    lista.forEach((hz, i) => {
-      const o = audio.createOscillator(), g = audio.createGain();
-      const t = audio.currentTime + i * .13;
-      o.frequency.value = hz;
-      g.gain.setValueAtTime(.15, t);
-      g.gain.exponentialRampToValueAtTime(.001, t + .25);
-      o.connect(g).connect(audio.destination);
-      o.start(t); o.stop(t + .25);
-    });
-  } catch {}
-}
-function decir(texto) {
-  if (!conSonido || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  const v = new SpeechSynthesisUtterance(texto);
-  v.lang = 'es-MX'; v.rate = .9;
-  speechSynthesis.speak(v);
-}
-function mostrar(id) {
-  $('inicio').hidden = id !== 'inicio';
-  $('juego').hidden = id === 'inicio';
-  $('final').hidden = id !== 'final';
-}
-function ajustar() {
-  const t = $('tablero'), n = t.children.length, hueco = 10;
-  if (!n || !t.clientWidth) return;
-  let mejor = 0, columnas = 1;
-  for (let c = 1; c <= n; c++) {
-    if (n % c) continue;
-    const f = n / c;
-    const lado = Math.min((t.clientWidth - hueco * (c - 1)) / c, (t.clientHeight - hueco * (f - 1)) / f, 170);
-    if (lado > mejor) { mejor = lado; columnas = c; }
-  }
-  mejor = Math.floor(mejor);
-  t.style.gridTemplateColumns = `repeat(${columnas},${mejor}px)`;
-  t.style.gridAutoRows = mejor + 'px';
-  t.style.fontSize = mejor * .6 + 'px';
-}
-function marcador() { $('marcador').textContent = `⭐ ${hechos} de ${pares}`; }
-function empezar(n) {
-  partida++; pares = n; hechos = intentos = 0; primera = null; bloqueado = false;
-  const elegidos = mezclar([...ANIMALES]).slice(0, n);
-  $('tablero').replaceChildren(...mezclar([...elegidos, ...elegidos]).map(([emoji, nombre]) => {
-    const b = document.createElement('button');
-    b.className = 'carta';
-    b.dataset.nombre = nombre;
-    b.setAttribute('aria-label', 'Carta tapada');
-    b.innerHTML = `<span class="dorso">🐾</span><span class="cara">${emoji}</span>`;
-    b.onclick = () => tocar(b);
-    return b;
-  }));
-  marcador(); mostrar('juego'); ajustar();
-}
-function tocar(c) {
-  if (bloqueado || c.classList.contains('abierta')) return;
-  c.classList.add('abierta');
-  c.setAttribute('aria-label', c.dataset.nombre);
-  notas([520]); decir(c.dataset.nombre);
-  if (!primera) { primera = c; return; }
-  const a = primera, id = partida;
-  primera = null; intentos++;
-  if (a.dataset.nombre === c.dataset.nombre) {
-    a.classList.add('lista'); c.classList.add('lista');
-    hechos++; marcador(); notas([660, 880]);
-    if (hechos === pares) setTimeout(() => { if (id === partida) ganar(); }, 1100);
-  } else {
-    bloqueado = true;
-    setTimeout(() => {
-      if (id !== partida) return;
-      for (const x of [a, c]) { x.classList.remove('abierta'); x.setAttribute('aria-label', 'Carta tapada'); }
-      bloqueado = false;
-    }, 1200);
-  }
-}
-function ganar() {
-  const k = 'record' + pares, antes = Number(leer(k)) || Infinity;
-  if (intentos < antes) guardar(k, intentos);
-  $('resultado').textContent = `Intentos: ${intentos} · Récord: ${Math.min(intentos, antes)}`;
-  mostrar('final'); notas([523, 659, 784, 1047]); decir('¡Muy bien!');
-}
-function volver() { partida++; mostrar('inicio'); }
-function verSonido() {
-  $('sonido').textContent = conSonido ? '🔊' : '🔇';
-  $('sonido').setAttribute('aria-label', conSonido ? 'Quitar sonido' : 'Poner sonido');
-}
-document.querySelectorAll('[data-pares]').forEach(b => b.onclick = () => empezar(+b.dataset.pares));
-$('casa').onclick = $('salir').onclick = volver;
-$('otra').onclick = () => empezar(pares);
-$('sonido').onclick = () => {
-  conSonido = !conSonido; guardar('sonido', conSonido ? 'si' : 'no'); verSonido();
-  if (!conSonido && window.speechSynthesis) speechSynthesis.cancel();
-};
-addEventListener('resize', ajustar);
-verSonido();
-
-// Icono de la pantalla de inicio, dibujado aquí para no necesitar una imagen
-const lienzo = document.createElement('canvas');
-lienzo.width = lienzo.height = 180;
-const p = lienzo.getContext('2d');
-p.fillStyle = '#ff9f45'; p.fillRect(0, 0, 180, 180);
-p.font = '120px sans-serif'; p.textAlign = 'center'; p.textBaseline = 'middle';
-p.fillText('🦁', 90, 98);
-const icono = document.createElement('link');
-icono.rel = 'apple-touch-icon'; icono.href = lienzo.toDataURL();
-document.head.append(icono);
-
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-</script>
+<main id="menu"></main>
+<section id="escena" hidden></section>
+<button id="casa" class="adulto" aria-label="Volver al menú" hidden></button>
+<button id="altavoz" class="adulto derecha"></button>
+<canvas id="particulas" aria-hidden="true"></canvas>
+<script type="module" src="juego.js"></script>
 </body>
 </html>
